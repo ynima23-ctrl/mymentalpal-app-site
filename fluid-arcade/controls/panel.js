@@ -109,15 +109,15 @@
       if(!validate(d,kind)) issue='Check both refill counts.';
     } else {
       const active = d.enabled && d.expiresAt>seconds();
-      $('effect').textContent=active?'Rule staged':d.enabled?'Expired':'No minimum';
-      $('explain').textContent='This rule is separate from ads. The app has no update gate in this build.';
+      $('effect').textContent=active?(dirty?'Proposed minimum':'Minimum published'):d.enabled?'Expired':'No minimum';
+      $('explain').textContent='Players below the minimum are asked to update only when a compatible version is available in their App Store.';
       if (d.enabled) {
         addRow(list,'Below version',validVersion(d.minimumVersion)? d.minimumVersion:'Enter a version');
         addRow(list,'Expires locally',display('expiresAt',d.expiresAt));
       }
       addRow(list,'Store unavailable','Allow play');
-      addRow(list,'Current builds','Unaffected');
-      $('detail').textContent='A future screen requires approval, a fresh store check and an update compatible with the player’s device.';
+      addRow(list,'First supported build','3.4.0 (39)');
+      $('detail').textContent='An update waits for a safe break in play. If the rule expires or the store check fails, players can continue.';
       if(d.enabled && !validate(d,kind)) issue='Enter a valid App Store version.';
       else if (d.enabled && dirty && !$('available').checked) issue='Check availability before staging.';
     }
@@ -202,7 +202,7 @@
       staged=JSON.stringify(next,null,2)+'\n';
       if(!equal(decode(staged,kind), next)) throw Error('Invalid change');
       $('next-rev').textContent=kind+'.json  /  '+saved.revision+' → '+next.revision;
-      $('publish-note').textContent=kind==='ads'?'These changes apply to supported builds after refresh.':'Staging only. This file cannot currently lock a player out.';
+      $('publish-note').textContent=kind==='ads'?'These changes apply to supported builds after refresh.':next.enabled?'Publishing can pause play on supported versions below the minimum. Confirm the release is live before saving on GitHub.':'After refresh, no minimum version will be required.';
       const list=$('delta');
       list.replaceChildren();
       for(const field of fields[kind]) {

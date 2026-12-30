@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "adsEnabled": true,
+  "refillAds": true,
+  "reviveAds": true,
+  "pauseBanners": true,
+  "videosPerRefill": 1,
+  "playsPerRefill": 3
+}

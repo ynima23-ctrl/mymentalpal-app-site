@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com; object-src 'none'; form-action 'none'; base-uri 'none'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="color-scheme" content="dark">
+<title>Controls · Fluid Arcade</title>
+<link rel="icon" href="./currents.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./panel.css">
+<script src="./panel.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar"><div class="brand"><img width="46" height="46" src="currents.svg" alt="">Fluid Arcade</div><a id="history" target="_blank" rel="noopener noreferrer" href="https://github.com/ynima23-ctrl/mymentalpal-app-site/commits/main/fluid-arcade/controls/">History ↗</a></div></header>
+<main class="wrap">
+<div class="head"><div><div class="eyebrow">Operator tools</div><h1>Controls</h1></div><div id="connection" role="status">Reading settings…</div></div>
+<noscript>Enable JavaScript to compare a change with the published file.</noscript>
+<p id="warning" hidden role="alert"></p>
+<div id="workspace" hidden>
+<div class="navigation">
+<nav aria-label="Setting group"><button type="button" id="ad-tab" aria-controls="ads" aria-pressed="true">Ads</button><button type="button" id="update-tab" aria-controls="update" aria-pressed="false">Updates</button></nav>
+<button type="button" id="refresh" class="plain">Refresh</button></div>
+<div class="panel">
+<div>
+<section id="ads" aria-label="Ad settings">
+<h2>Ad placements</h2>
+<label class="row main" for="adsEnabled"><span><strong>Allow ads</strong><small>Switch off to stop all three placements.</small></span><input type="checkbox" role="switch" id="adsEnabled"></label>
+<fieldset id="slots"><legend class="sr">Placements</legend>
+<label class="row" for="refillAds"><span><strong>Play refills</strong><small>Off gives unlimited starts in the five free games.</small></span><input type="checkbox" role="switch" id="refillAds"></label>
+<fieldset class="counts" id="terms"><legend class="sr">Refill size</legend>
+<label for="videosPerRefill">Videos per refill<select id="videosPerRefill"></select></label><label for="playsPerRefill">Plays earned<select id="playsPerRefill"></select></label>
+</fieldset>
+<label class="row" for="reviveAds"><span><strong>Revive ads</strong><small>Off reserves revives for Plus members.</small></span><input type="checkbox" role="switch" id="reviveAds"></label>
+<label class="row" for="pauseBanners"><span><strong>Pause banners</strong><small>Only when the player pauses a run.</small></span><input type="checkbox" role="switch" id="pauseBanners"></label>
+</fieldset>
+<p class="fine">Members play without ads. Pulse and Echo still require Plus. Daily, practice and Free Play are never metered.</p>
+</section>
+<section id="update" hidden aria-label="Update settings">
+<h2>Required update</h2>
+<p class="notice">Planning only. No current app build can block play from these settings.</p>
+<label class="row main" for="enabled"><span><strong>Stage a minimum version</strong><small>Only use a release available in every affected storefront.</small></span><input type="checkbox" role="switch" id="enabled"></label>
+<fieldset id="target"><legend class="sr">Version and expiry</legend>
+<label class="line" for="minimumVersion">Minimum version<input type="text" autocomplete="off" id="minimumVersion" inputmode="text" maxlength="11" placeholder="3.3.0" spellcheck="false" aria-describedby="format"></label>
+<small id="format">Use the three parts of the App Store version, such as 3.3.0.</small>
+<label class="line" for="lifetime">Automatic expiry<select id="lifetime"><option value="1">1 hour</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label>
+<label class="verify"><input type="checkbox" id="available"><span>I verified the release in the App Store for all affected devices and regions.</span></label>
+</fieldset>
+<p class="fine">The timer starts when you prepare the change. An expired rule is inactive. The store destination is fixed to <a href="https://apps.apple.com/app/id6850053072" rel="noopener noreferrer" target="_blank">Fluid Arcade ↗</a>.</p>
+</section>
+</div>
+<aside>
+<div id="preview"><div class="eyebrow">Player preview</div>
+<h2 id="effect"></h2>
+<p id="explain"></p>
+<dl id="summary"></dl>
+<p class="fine" id="detail"></p></div>
+<div class="act"><button type="button" class="primary" id="review" disabled>Review changes</button>
+<button type="button" class="plain" id="reset" disabled>Discard edits</button></div>
+<p class="fine" id="diff-status" aria-live="polite"></p>
+</aside>
+</div>
+</div>
+<footer><strong>Publishing requires GitHub access.</strong> Settings are public. Edits stay in this tab until an authorized repository writer commits the reviewed change on GitHub. This page never asks for a password or token. Supported builds check for changes while active. The website cache can add a delay.</footer>
+</main>
+<dialog id="confirm" aria-labelledby="check-title">
+<div class="eyebrow" id="next-rev"></div><h2 id="check-title">Review changes</h2>
+<p id="publish-note"></p>
+<dl id="delta"></dl>
+<details><summary>View exact file</summary><pre id="content" tabindex="0"></pre></details>
+<ol><li>Copy the settings below.</li><li>Open the file on GitHub and replace its contents. If its current revision differs, stop and refresh this page.</li><li>Check the diff. Commit only this file. After publication, refresh here to verify.</li></ol>
+<p id="copy-state" role="status"></p>
+<button type="button" id="copy" class="primary">Copy settings</button>
+<a class="primary" id="editor" target="_blank" rel="noopener noreferrer" hidden>Open GitHub editor ↗</a>
+<button type="button" id="back" class="plain">Back to settings</button></dialog>
+</body></html>

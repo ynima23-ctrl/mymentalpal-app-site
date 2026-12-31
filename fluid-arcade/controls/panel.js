@@ -1,272 +1,349 @@
 (() => {
   "use strict";
-  if (self !== top) return;
   const $ = id => document.getElementById(id);
-  const origin = 'https://github.com/ynima23-ctrl/mymentalpal-app-site';
-  const repo = 'https://api.github.com/repos/ynima23-ctrl/mymentalpal-app-site/contents/fluid-arcade/controls/';
-  const isLocal = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
-  if (location.origin !== 'https://mymentalpal.app' && !isLocal) {
-    $('connection').textContent = 'Open on mymentalpal.app';
+  const show = (id, message) => {
+    $(id).textContent = message;
+    $(id).hidden = !message;
+  };
+  if (self !== top) {
+    show("sign-error", "Open Controls in its own tab to sign in.");
     return;
   }
-  const labels = {
-    adsEnabled:'Allow ads', refillAds:'Play refills', reviveAds:'Revive ads', pauseBanners:'Pause banners',
-    videosPerRefill:'Videos per refill', playsPerRefill:'Plays earned', enabled:'Stage update',
-    minimumVersion:'Minimum version', issuedAt:'Prepared', expiresAt:'Expires'
-  };
-  const flags = ['adsEnabled','refillAds','reviveAds','pauseBanners'];
-  const counts = ['videosPerRefill','playsPerRefill'];
-  const fields = {ads:[...flags,...counts],update:['enabled','minimumVersion','issuedAt','expiresAt']};
-  const validInt = (value, min, max) => Number.isSafeInteger(value) && value>=min && value<=max;
-  const validVersion = v => typeof v === 'string' && /^[1-9]\d{0,2}\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.test(v);
-  const seconds = () => Math.floor(Date.now()/1000);
-  const timing = [1,6,12,24];
-  let kind = 'ads', saved, staged, dirty = false, loading = false;
-  const equal = (a,b) => Object.keys(a).every(key=>a[key]===b[key]) && Object.keys(a).length===Object.keys(b).length;
-  const display = (key,v) => typeof v==='boolean' ? (v ? 'On' : 'Off') :
-    key.endsWith('At') ? (v ? new Date(v*1000).toLocaleString() : '—') : (v || '—').toString();
 
-  function validate(data,group) {
-    if (!data || data.schema!==1 || !validInt(data.revision,1,999999999)) return false;
-    if (group==='ads') return flags.every(k=>typeof data[k]==='boolean') &&
-      validInt(data.videosPerRefill,1,3) && validInt(data.playsPerRefill,1,10);
-    if (typeof data.enabled!=='boolean') return false;
-    if (!data.enabled) return data.minimumVersion==='' && data.issuedAt===0 && data.expiresAt===0;
-    return validVersion(data.minimumVersion) && validInt(data.issuedAt,1,4102444800) &&
-      validInt(data.expiresAt,1,4102531200) && timing.includes((data.expiresAt-data.issuedAt)/3600);
-  }
+  const service = "https://vnfjgnkcwbzqhaytozpv.supabase.co/functions/v1/arcade-controls/";
+  const opaque = v => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
+  let nonce = "", sent = 0, busy = false, generation = 0, session = "", until = 0, timer;
+  let pending = null;
 
-  function decode(source, group) {
-    if (source.length>1024 || /[^\x09\x0A\x0D\x20-\x7E]|\\/.test(source)) throw Error('Unexpected bytes');
-    const obj = JSON.parse(source);
-    const keys=['schema','revision',...fields[group]];
-    // Exactly one literal occurrence of each key. No exponent coercion, arrays or nested inputs.
-    const entries=source.trim().slice(1,-1).split(',');
-    if (!validate(obj, group) || entries.length!==keys.length || Object.keys(obj).length!==keys.length ||
-        !entries.every(part=>{
-          const pair = part.split(':');
-          if (pair.length!==2) return false;
-          const name=pair[0].trim();
-          return keys.some(k=>name===JSON.stringify(k) && pair[1].trim()===JSON.stringify(obj[k]));
-        })) throw Error('Unexpected settings');
-    return obj;
-  }
-  async function read(group, head=false) {
-    const file=group+'.json';
-    const uri=head ? repo+file+'?ref=main' : './'+file;
-    const result=await fetch(uri,{cache:'no-store',credentials:'omit',redirect:'error',
-      signal:AbortSignal.timeout(9500),referrerPolicy:'no-referrer',
-      headers:{Accept:head?'application/vnd.github.raw+json':'application/json'}});
-    if(result.status!==200 || (!head && !/^application\/json(;|$)/i.test(result.headers.get('Content-Type')||''))) {
-      throw Error('Settings unavailable');
-    }
-    if(Number(result.headers.get('Content-Length'))>1024) throw Error('File too large');
-    return decode(await result.text(),group);
-  }
-  function addRow(root, title, value) {
-    const row=document.createElement('div');
-    const term=document.createElement('dt'), desc=document.createElement('dd');
-    term.textContent=title;
-    desc.textContent=value;
-    row.append(term,desc);
-    root.append(row);
-  }
-  function draft() {
-    const common={schema:1,revision:saved.revision};
-    if(kind==='ads') {
-      for(const id of flags) common[id]=$(id).checked;
-      for(const id of counts) common[id]=Number($(id).value);
-    } else {
-      common.enabled=$('enabled').checked;
-      common.minimumVersion=common.enabled?$('minimumVersion').value.trim():'';
-      common.issuedAt=common.enabled?seconds():0;
-      common.expiresAt=common.enabled?common.issuedAt+3600*Number($('lifetime').value):0;
-      if (common.enabled && saved.enabled && !$('available').checked &&
-          common.minimumVersion===saved.minimumVersion &&
-          common.expiresAt-common.issuedAt===saved.expiresAt-saved.issuedAt) return {...saved};
-    }
-    return common;
-  }
-  function draw() {
-    const d=draft(), list=$('summary');
-    dirty=!equal(d,saved);
-    $('slots').disabled=!$('adsEnabled').checked;
-    $('terms').disabled=!$('refillAds').checked;
-    $('target').disabled=!$('enabled').checked;
-    list.replaceChildren();
-    let issue='';
-    if(kind==='ads'){
-      const starts=d.adsEnabled && d.refillAds;
-      const lives=d.adsEnabled && d.reviveAds;
-      const banners=d.adsEnabled && d.pauseBanners;
-      const noun=(n,s)=>n+' '+s+(n===1?'':'s');
-      $('effect').textContent=starts? noun(d.playsPerRefill,'play')+' for '+noun(d.videosPerRefill,'video'):'Unlimited free starts';
-      $('explain').textContent=starts?(d.videosPerRefill>1?'One tap starts the set. Players can stop and keep completed steps.':'A completed ad unlocks the next set of starts.'):'No video is needed to replay a free game.';
-      addRow(list,'Play refills',starts?'On':'Off');
-      addRow(list,'Revive',lives?'One video or Plus':'Plus only');
-      addRow(list,'Pause banner',banners?'On':'Off');
-      $('detail').textContent='A refill already in progress keeps its terms. Turning off ads preserves unspent plays.';
-      if(!validate(d,kind)) issue='Check both refill counts.';
-    } else {
-      const active = d.enabled && d.expiresAt>seconds();
-      $('effect').textContent=active?(dirty?'Proposed minimum':'Minimum published'):d.enabled?'Expired':'No minimum';
-      $('explain').textContent='Players below the minimum are asked to update only when a compatible version is available in their App Store.';
-      if (d.enabled) {
-        addRow(list,'Below version',validVersion(d.minimumVersion)? d.minimumVersion:'Enter a version');
-        addRow(list,'Expires locally',display('expiresAt',d.expiresAt));
-      }
-      addRow(list,'Store unavailable','Allow play');
-      addRow(list,'First supported build','3.4.0 (39)');
-      $('detail').textContent='An update waits for a safe break in play. If the rule expires or the store check fails, players can continue.';
-      if(d.enabled && !validate(d,kind)) issue='Enter a valid App Store version.';
-      else if (d.enabled && dirty && !$('available').checked) issue='Check availability before staging.';
-    }
-    if(saved.revision>=999999999) issue='Revision limit reached.';
-    $('diff-status').textContent=issue || (dirty?'Unpublished changes in this tab.':'No pending changes.');
-    $('review').disabled=loading || !!issue || !dirty;
-    $('reset').disabled=loading || !dirty;
-    $('refresh').disabled=loading;
-    $('ad-tab').disabled=loading;
-    $('update-tab').disabled=loading;
-  }
-  function loadFields() {
-    if(kind==='ads'){
-      for(const id of flags) $(id).checked=saved[id];
-      for(const id of counts) $(id).value=String(saved[id]);
-    } else {
-      $('enabled').checked=saved.enabled;
-      $('minimumVersion').value=saved.minimumVersion;
-      $('lifetime').value=String((saved.expiresAt-saved.issuedAt)/3600||6);
-      $('available').checked=false;
-    }
-    draw();
-  }
-  function warn(note) {
-    const box=$('warning');
-    box.hidden=!note;
-    box.replaceChildren();
-    if(!note) return;
-    box.textContent=note;
-    const reload=document.createElement('button');
-    reload.type='button';
-    reload.textContent='Try again';
-    reload.addEventListener('click',()=>load(kind));
-    box.append(reload);
-    box.scrollIntoView({block:'nearest'});
-  }
-  async function load(group) {
-    if(loading || (dirty && !window.confirm('Discard these unpublished changes?'))) return;
-    loading=true;
-    $('connection').textContent='Reading settings…';
-    $('connection').removeAttribute('data-warn');
-    $('workspace').inert=true;
-    warn('');
-    try{
-      const next=await read(group);
-      saved=next;
-      kind=group;
-      staged=null;
-      for(const name of Object.keys(fields)){
-        $(name).hidden=kind!==name;
-        $(name==='ads'?'ad-tab':'update-tab').setAttribute('aria-pressed',String(kind===name));
-      }
-      $('workspace').hidden=false;
-      $('connection').textContent=(kind==='ads'?'Ads':'Updates')+' · Published revision '+saved.revision;
-      loadFields();
-    }catch{
-      $('connection').textContent='Could not refresh';
-      $('connection').setAttribute('data-warn','true');
-      warn('Check the site connection and the selected file. Nothing has been changed.');
-    }finally{
-      loading=false;
-      $('workspace').inert=false;
-      if(saved) draw();
-    }
-  }
-  async function review(){
-    draw();
-    if($('review').disabled) return;
-    loading=true;
-    $('workspace').inert=true;
-    warn('');
-    $('diff-status').textContent='Checking the website and GitHub…';
+  async function post(path, body, key = "") {
+    const headers = { "Content-Type": "application/json" };
+    if (key) headers.Authorization = "Bearer " + key;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
     try {
-      const [hosted,current] = await Promise.all([read(kind), read(kind,true)]);
-      if(!equal(hosted,saved)||!equal(current,saved)){
-        warn('A newer or unpublished revision exists. Refresh when the website and GitHub agree.');
-        return;
-      }
-      const next=draft();
-      next.revision++;
-      if(!validate(next,kind) || (kind==='update' && next.enabled && !$('available').checked)) return;
-      staged=JSON.stringify(next,null,2)+'\n';
-      if(!equal(decode(staged,kind), next)) throw Error('Invalid change');
-      $('next-rev').textContent=kind+'.json  /  '+saved.revision+' → '+next.revision;
-      $('publish-note').textContent=kind==='ads'?'These changes apply to supported builds after refresh.':next.enabled?'Publishing can pause play on supported versions below the minimum. Confirm the release is live before saving on GitHub.':'After refresh, no minimum version will be required.';
-      const list=$('delta');
-      list.replaceChildren();
-      for(const field of fields[kind]) {
-        if(next[field]!==saved[field]) addRow(list,labels[field],display(field,saved[field])+' → '+display(field,next[field]));
-      }
-      $('content').textContent=staged;
-      $('content').parentElement.open=false;
-      $('copy-state').textContent='';
-      $('editor').hidden=true;
-      $('editor').removeAttribute('href');
-      $('copy').hidden=false;
-      $('confirm').showModal();
-    }catch{
-      staged=null;
-      warn('The live file or GitHub revision could not be verified. No handoff was prepared.');
-    }finally{
-      loading=false;
-      $('workspace').inert=false;
-      draw();
+      const response = await fetch(service + path, {
+        method: "POST", headers, mode: "cors", credentials: "omit", cache: "no-store",
+        redirect: "error", referrerPolicy: "no-referrer", signal: controller.signal,
+        keepalive: path === "logout", body: JSON.stringify(body)
+      });
+      if (!response.ok) throw Object.assign(new Error("Request failed"), {status: response.status});
+      return response.status === 204 ? null : await response.json();
+    } finally {
+      clearTimeout(timeout);
     }
   }
-  async function copy(){
-    if(!staged || !$('confirm').open) return;
-    const exact=staged,selected=kind;
-    const config=decode(exact,selected);
-    if(config.enabled && config.expiresAt<=seconds()){
-      $('copy-state').textContent='This draft has expired. Review it again.';
+
+  function tick() {
+    if (session) {
+      if (Date.now() >= until) close("Your session ended. Sign in again.");
       return;
     }
-    try{
-      await navigator.clipboard.writeText(exact);
-      $('copy-state').textContent='Copied. Verify revision '+saved.revision+' before replacing the contents.';
-    }catch{
-      $('content').parentElement.open=true;
-      const r=document.createRange();
-      r.selectNodeContents($('content'));
-      const selectedText=window.getSelection();
-      selectedText.removeAllRanges();
-      selectedText.addRange(r);
-      $('copy-state').textContent='Copy the selected text manually before opening GitHub.';
+    const wait = Math.max(0, Math.ceil((sent + 60000 - Date.now()) / 1000));
+    $("resend").disabled = busy || !nonce || wait > 0;
+    $("resend").textContent = wait ? "Resend in " + wait + "s" : "Resend code";
+    if (nonce && !busy && Date.now() >= sent + 300000) {
+      $("code").value = "";
+      $("code").disabled = $("submit").disabled = true;
+      show("sign-error", "This code expired. Request a new one.");
+      clearInterval(timer);
     }
-    if(staged!==exact || !$('confirm').open || selected!==kind) return;
-    $('copy').hidden=true;
-    $('editor').href=origin+'/edit/main/fluid-arcade/controls/'+selected+'.json';
-    $('editor').hidden=false;
-    $('editor').focus();
   }
-  for(const [id,max] of [['videosPerRefill',3],['playsPerRefill',10]]){
-    for(let i=1;i<=max;i++) $(id).add(new Option(String(i),String(i)));
+
+  function form(waiting = false) {
+    busy = waiting;
+    const verify = !!nonce;
+    $("email-group").hidden = $("email").disabled = verify;
+    $("code-group").hidden = $("code").disabled = $("options").hidden = !verify;
+    $("change").disabled = $("submit").disabled = waiting;
+    $("email").readOnly = $("code").readOnly = waiting;
+    $("sign-title").textContent = verify ? "Check your email" : "Admin sign-in";
+    $("intro").textContent = verify
+      ? "If " + $("email").value + " has access, you’ll receive an eight-digit code."
+      : "Enter your email to get a sign-in code.";
+    $("access-note").textContent = verify
+      ? "Use the code in this tab within five minutes."
+      : "Only approved admins can access Controls.";
+    $("submit").textContent = verify ? (waiting ? "Signing in…" : "Sign in") : (waiting ? "Sending…" : "Send code");
+    tick();
   }
-  $('ad-tab').onclick=()=>{if(kind!=='ads') load('ads')};
-  $('update-tab').onclick=()=>{if(kind!=='update') load('update')};
-  $('refresh').onclick=()=>load(kind);
-  $('reset').onclick=()=>{warn(''); loadFields()};
-  $('review').onclick=review;
-  $('copy').onclick=copy;
-  $('back').onclick=()=>$('confirm').close();
-  $('confirm').onclose=()=>{ staged=null; $('editor').removeAttribute('href'); $('review').focus() };
-  for(const ctl of document.querySelectorAll('input,select')) {
-    ctl.oninput=()=>{
-      if(ctl.id==='minimumVersion'||ctl.id==='enabled') $('available').checked=false;
-      if(saved && !loading) draw();
+
+  function close(reason = "", focus = true) {
+    const old = session;
+    generation++;
+    clearInterval(timer);
+    pending = null;
+    nonce = session = "";
+    until = sent = 0;
+    if ($("confirm")?.open) $("confirm").close();
+    $("private").hidden = true;
+    $("private").replaceChildren();
+    $("email").value = $("code").value = "";
+    $("access").hidden = false;
+    document.title = "Sign in · Fluid Arcade Controls";
+    form();
+    show("sign-error", reason);
+    if (focus) $("email").focus();
+    if (old) void post("logout", {}, old).catch(() => {});
+  }
+  // Keep credentials only in this document and clear cached pages on navigation.
+  window.addEventListener("pagehide", () => close("", false));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+  $("change").onclick = () => {
+    clearInterval(timer);
+    nonce = $("code").value = "";
+    sent = 0;
+    show("sign-error", "");
+    form();
+    $("email").focus();
+  };
+  $("code").addEventListener("input", e => {
+    e.target.value = e.target.value.replace(/[^0-9]/g, "").slice(0, 8);
+  });
+  $("code").addEventListener("paste", e => {
+    const digits = e.clipboardData?.getData("text").trim().replace(/[\s-]/g, "");
+    if (/^[0-9]{8}$/.test(digits)) { e.preventDefault(); $("code").value = digits; }
+  });
+
+  async function authenticate(verify) {
+    if (busy || session) return;
+    const epoch = generation;
+    show("sign-error", "");
+    form(true);
+    try {
+      if (!verify) {
+        const reply = await post("request", {email: $("email").value.trim()});
+        if (!opaque(reply.nonce)) throw Error();
+        if (generation !== epoch) return;
+        nonce = reply.nonce;
+        sent = Date.now();
+        clearInterval(timer);
+        timer = setInterval(tick, 1000);
+      } else {
+        const reply = await post("verify", {nonce, code: $("code").value});
+        if (!opaque(reply.session)) throw Error();
+        if (generation !== epoch) { void post("logout", {}, reply.session).catch(() => {}); return; }
+        session = reply.session;
+        until = Math.min(Date.parse(reply.workspace?.validUntil), Date.now() + 1800000);
+        if (!Number.isFinite(until) || until <= Date.now()) throw Error();
+        nonce = $("code").value = $("email").value = "";
+        $("access").hidden = true;
+        $("private").replaceChildren($("console").content.cloneNode(true));
+        editor(reply.workspace, epoch);
+        $("private").hidden = false;
+        document.title = "Controls · Fluid Arcade";
+        $("title").focus();
+        return;
+      }
+    } catch (error) {
+      if (epoch !== generation) return;
+      if (session) { close("Couldn’t open Controls. Check your device time and sign in again."); return; }
+      show("sign-error", error.status === 401
+        ? "That code is incorrect or has expired. Use the latest code sent for this tab."
+        : error.status === 400 ? "Check the email address and try again." : "Couldn’t reach Controls. Try again.");
+    } finally {
+      if (epoch === generation && !session) {
+        $("code").value = "";
+        form();
+        $(nonce ? "code" : "email").focus();
+      }
+    }
+  }
+  $("auth").onsubmit = e => { e.preventDefault(); void authenticate(!!nonce); };
+  $("resend").onclick = () => { if (!$("resend").disabled) void authenticate(false); };
+  form();
+
+  const labels = {
+    adsEnabled: "Allow ads", refillAds: "Play refills", playsPerRefill: "Plays earned",
+    videosPerRefill: "Videos per refill", pauseBanners: "Pause banners", reviveAds: "Revive ads",
+    enabled: "Required update", minimumVersion: "Minimum version"
+  };
+  const fields = { ads: Object.keys(labels).slice(0,6), update: ["enabled","minimumVersion"] };
+  const areas = Object.keys(fields);
+  const tabs = [...areas, "history"];
+  const display = v => typeof v === "boolean" ? (v ? "On" : "Off") : String(v || "None");
+  const valid = v => /^[1-9][0-9]{0,2}\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$/.test(v);
+  const make = (name, value, className = "") => {
+    const el = document.createElement(name);
+    el.textContent = value;
+    if (className) el.className = className;
+    return el;
+  };
+  const amount = (n, unit) => n + " " + unit + (n === 1 ? "" : "s");
+
+  function editor(initial, epoch) {
+    let tab = "ads", base = {}, live = {}, inFlight = "";
+    const conflicts = new Set();
+    const alive = () => epoch === generation && !!session;
+    for (const [id, max] of [["videosPerRefill",3],["playsPerRefill",10]]) {
+      for (let i = 1; i <= max; i++) $(id).add(new Option(String(i), String(i)));
+    }
+    function values(area) {
+      return Object.fromEntries(fields[area].map(id => {
+        const input = $(id);
+        const value = input.type === "checkbox" ? input.checked :
+          id === "minimumVersion" ? ($("enabled").checked ? input.value.trim() : "") : Number(input.value);
+        return [id, value];
+      }));
+    }
+    const dirty = area => !!base[area] && Object.entries(values(area)).some(([id, v]) => base[area][id] !== v);
+    function reset(area) {
+      base[area] = live[area];
+      for (const id of fields[area]) {
+        if ($(id).type === "checkbox") $(id).checked = base[area][id];
+        else $(id).value = base[area][id];
+      }
+      conflicts.delete(area);
+    }
+    function sync(data, replace) {
+      if (!data?.rules?.ads || !data.rules.update || !Array.isArray(data.history)) throw Error();
+      $("identity").textContent = data.email;
+      live = data.rules;
+      // A save in one panel must never silently rebase the other's unsaved edits.
+      for (const area of areas) {
+        if (replace === "all" || replace === area || !dirty(area)) reset(area);
+        else if (live[area].revision !== base[area].revision) conflicts.add(area);
+      }
+      const list = $("events");
+      list.replaceChildren();
+      if (!data.history.length) list.append(make("p", "Saved changes will appear here."));
+      for (const item of data.history) {
+        const row = make("article", "");
+        const subject = item.area === "ads" ? "Ads" : "Updates";
+        row.append(make("div", subject + " · Revision " + item.revision, "stamp"),
+          make("h3", new Date(item.publishedAt).toLocaleString()), make("p", item.email));
+        for (const id of fields[item.area]) {
+          if (item.previous[id] !== item.published[id]) {
+            row.append(make("p", labels[id] + "  ·  " + display(item.previous[id]) + " → " + display(item.published[id])));
+          }
+        }
+        list.append(row);
+      }
+    }
+    function preview(title, summary, rows, note) {
+      $("outcome").textContent = title;
+      $("summary").textContent = summary;
+      $("explain").textContent = note;
+      $("impact").replaceChildren(...rows.map(([key, value]) => {
+        const row = make("div", "", "line");
+        row.append(make("dt", key), make("dd", value));
+        return row;
+      }));
+    }
+    function render(error = "", message = "") {
+      const history = tab === "history";
+      const changed = !history && dirty(tab);
+      const conflict = conflicts.has(tab);
+      const a = values("ads"), u = values("update");
+      const incomplete = u.enabled && !valid(u.minimumVersion);
+      $("slots").disabled = !a.adsEnabled;
+      $("terms").disabled = !a.refillAds;
+      $("minimum").hidden = !u.enabled;
+      $("minimumVersion").disabled = !u.enabled;
+      $("minimumVersion").setAttribute("aria-invalid", String(incomplete && !!u.minimumVersion));
+      $("version-help").textContent = incomplete && u.minimumVersion
+        ? "Enter three numbers separated by dots, like 3.5.0."
+        : "Use the App Store version, for example 3.5.0.";
+      $("history").hidden = !history;
+      $("edit").hidden = history;
+      for (const area of tabs) {
+        $(area).hidden = tab !== area;
+        $("tab-"+area).setAttribute("aria-pressed", String(tab === area));
+        $("tab-"+area).classList.toggle("changed", area !== "history" && dirty(area));
+        $("tab-"+area).disabled = !!inFlight;
+      }
+      $("settings").disabled = $("refresh").disabled = !!inFlight;
+      $("save").disabled = !!inFlight || conflict || !changed || (tab === "update" && incomplete);
+      $("discard").disabled = !!inFlight || (!changed && !conflict);
+      $("save").textContent = inFlight === "save" ? "Saving…" : "Save changes";
+      $("status").dataset.state = inFlight ? "waiting" : (changed || conflict) ? "draft" : "live";
+      $("status").textContent = inFlight ? (inFlight === "save" ? "Saving" : "Refreshing") :
+        conflict ? "Refresh needed" : changed ? "Unsaved changes" :
+        message || (history ? "Last 12 changes" : "Live · Revision " + base[tab].revision);
+      show("problem", error || (conflict ? "Another admin changed these settings. Refresh to review the live version before editing again." : ""));
+      if (history) return;
+      if (tab === "ads") {
+        const refill = a.adsEnabled && a.refillAds;
+        preview(!a.adsEnabled ? "Ads off" : refill ? "Play refills on" : "Unlimited starts",
+          refill ? amount(a.videosPerRefill, "video") + " for " + amount(a.playsPerRefill, "play") + " when a free player runs out."
+            : "Free players can start the five free games without watching an ad.",
+          [["Free games", refill ? "Refills" : "Unlimited starts"],
+           ["Revives", a.adsEnabled && a.reviveAds ? "Ad or Plus" : "Plus only"],
+           ["Pause banners", display(a.adsEnabled && a.pauseBanners)]],
+          "Plus stays ad-free. Pulse and Echo still require Plus.");
+      } else {
+        preview(!u.enabled ? "No update required" : incomplete ? "Choose a version" : "Update required",
+          !u.enabled ? "All supported versions can keep playing." : incomplete ? "Enter the version currently available to players."
+            : "Players below " + u.minimumVersion + " will need to update at the next safe break.",
+          [["Live minimum", live.update.enabled ? live.update.minimumVersion : "Off"],
+           ["New minimum", !u.enabled ? "Off" : incomplete ? "Enter a version" : u.minimumVersion],
+           ["Store unavailable", "Allow play"]],
+          "The app checks that a compatible update is available in the player’s App Store before asking them to install it.");
+      }
+    }
+
+    function ask(title, note, label, action) {
+      $("confirm-title").textContent = title;
+      $("confirm-note").textContent = note;
+      $("confirm-action").textContent = label;
+      pending = action;
+      $("confirm").showModal();
+    }
+    $("cancel").onclick = () => { pending = null; $("confirm").close(); };
+    $("confirm").oncancel = () => { pending = null; };
+    $("confirm-action").onclick = () => {
+      const action = pending;
+      pending = null;
+      $("confirm").close();
+      if (alive() && action) action();
     };
+
+    async function run(kind) {
+      if (inFlight || !alive() || (kind === "save" && $("save").disabled)) return;
+      if (Date.now() >= until) { close("Your session ended. Sign in again."); return; }
+      const area = tab;
+      const save = kind === "save";
+      const body = save ? {area, revision: base[area].revision, values: values(area)} : {};
+      inFlight = kind;
+      render();
+      let warning = "", message = "";
+      try {
+        const reply = await post(kind, body, session);
+        if (!alive()) return;
+        sync(reply.workspace, save ? area : "all");
+        message = (save ? "Saved" : "Refreshed") + " · Live";
+      } catch (error) {
+        if (!alive()) return;
+        if (error.status === 401) { close("Your session ended. Sign in again."); return; }
+        if (error.status === 409) conflicts.add(area);
+        else if (error.status === 400) warning = "Check your settings and try again.";
+        else warning = save ? "Couldn’t confirm this change. Refresh to check the live settings." : "Couldn’t refresh. Your edits are still here.";
+      } finally {
+        inFlight = "";
+        if (alive()) render(warning, message);
+      }
+    }
+    $("logout").onclick = () => {
+      if (areas.some(dirty) && !inFlight) ask("Sign out?", "Your unsaved edits will be discarded.", "Sign out", () => close());
+      else close();
+    };
+    $("refresh").onclick = () => {
+      if (areas.some(dirty)) ask("Refresh settings?", "This will replace unsaved edits on both tabs with the live settings.", "Refresh", () => run("workspace"));
+      else void run("workspace");
+    };
+    $("discard").onclick = () => {
+      if (conflicts.has(tab)) $("refresh").click();
+      else { reset(tab); render(); }
+    };
+    $("save").onclick = () => {
+      if (tab === "update" && $("enabled").checked) {
+        const version = values("update").minimumVersion;
+        ask("Require " + version + "?", "Confirm this release is available in every affected region. Players on earlier supported versions will need to update.", "Require update", () => run("save"));
+      } else void run("save");
+    };
+    for (const area of tabs) $("tab-"+area).onclick = () => { tab = area; render(); };
+    $("settings").oninput = () => render();
+    $("settings").onchange = () => render();
+    sync(initial, "all");
+    render();
   }
-  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
-  load('ads');
 })();

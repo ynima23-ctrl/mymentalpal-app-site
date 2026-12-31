@@ -1,76 +1,116 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com; object-src 'none'; form-action 'none'; base-uri 'none'; upgrade-insecure-requests">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<meta name="robots" content="noindex,nofollow,noarchive">
-<meta name="color-scheme" content="dark">
-<title>Controls · Fluid Arcade</title>
-<link rel="icon" href="./currents.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./panel.css">
-<script src="./panel.js" defer></script>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://vnfjgnkcwbzqhaytozpv.supabase.co/functions/v1/arcade-controls/; object-src 'none'; form-action 'none'; base-uri 'none'; upgrade-insecure-requests">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="color-scheme" content="dark">
+  <title>Sign in · Fluid Arcade Controls</title>
+  <link rel="icon" href="./currents.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./panel.css?v=40.1">
+  <script src="./panel.js?v=40.1" defer></script>
 </head>
 <body>
-<header><div class="wrap bar"><div class="brand"><img width="46" height="46" src="currents.svg" alt="">Fluid Arcade</div><a id="history" target="_blank" rel="noopener noreferrer" href="https://github.com/ynima23-ctrl/mymentalpal-app-site/commits/main/fluid-arcade/controls/">History ↗</a></div></header>
-<main class="wrap">
-<div class="head"><div><div class="eyebrow">Operator tools</div><h1>Controls</h1></div><div id="connection" role="status">Reading settings…</div></div>
-<noscript>Enable JavaScript to compare a change with the published file.</noscript>
-<p id="warning" hidden role="alert"></p>
-<div id="workspace" hidden>
-<div class="navigation">
-<nav aria-label="Setting group"><button type="button" id="ad-tab" aria-controls="ads" aria-pressed="true">Ads</button><button type="button" id="update-tab" aria-controls="update" aria-pressed="false">Updates</button></nav>
-<button type="button" id="refresh" class="plain">Refresh</button></div>
-<div class="panel">
-<div>
-<section id="ads" aria-label="Ad settings">
-<h2>Ad placements</h2>
-<label class="row main" for="adsEnabled"><span><strong>Allow ads</strong><small>Switch off to stop all three placements.</small></span><input type="checkbox" role="switch" id="adsEnabled"></label>
-<fieldset id="slots"><legend class="sr">Placements</legend>
-<label class="row" for="refillAds"><span><strong>Play refills</strong><small>Off gives unlimited starts in the five free games.</small></span><input type="checkbox" role="switch" id="refillAds"></label>
-<fieldset class="counts" id="terms"><legend class="sr">Refill size</legend>
-<label for="videosPerRefill">Videos per refill<select id="videosPerRefill"></select></label><label for="playsPerRefill">Plays earned<select id="playsPerRefill"></select></label>
-</fieldset>
-<label class="row" for="reviveAds"><span><strong>Revive ads</strong><small>Off reserves revives for Plus members.</small></span><input type="checkbox" role="switch" id="reviveAds"></label>
-<label class="row" for="pauseBanners"><span><strong>Pause banners</strong><small>Only when the player pauses a run.</small></span><input type="checkbox" role="switch" id="pauseBanners"></label>
-</fieldset>
-<p class="fine">Members play without ads. Pulse and Echo still require Plus. Daily, practice and Free Play are never metered.</p>
-</section>
-<section id="update" hidden aria-label="Update settings">
-<h2>Required update</h2>
-<p class="notice">Fluid Arcade 3.4.0 (39) and later check this rule. Earlier versions cannot be blocked.</p>
-<label class="row main" for="enabled"><span><strong>Require a minimum version</strong><small>Only use a release available in every affected storefront.</small></span><input type="checkbox" role="switch" id="enabled"></label>
-<fieldset id="target"><legend class="sr">Version and expiry</legend>
-<label class="line" for="minimumVersion">Minimum version<input type="text" autocomplete="off" id="minimumVersion" inputmode="text" maxlength="11" placeholder="3.5.0" spellcheck="false" aria-describedby="format"></label>
-<small id="format">Use the three parts of the App Store version, such as 3.5.0.</small>
-<label class="line" for="lifetime">Automatic expiry<select id="lifetime"><option value="1">1 hour</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label>
-<label class="verify"><input type="checkbox" id="available"><span>I verified the release in the App Store for all affected devices and regions.</span></label>
-</fieldset>
-<p class="fine">The timer starts when you prepare the change. An expired rule is inactive. The store destination is fixed to <a href="https://apps.apple.com/app/id6850053072" rel="noopener noreferrer" target="_blank">Fluid Arcade ↗</a>.</p>
-</section>
-</div>
-<aside>
-<div id="preview"><div class="eyebrow">Player preview</div>
-<h2 id="effect"></h2>
-<p id="explain"></p>
-<dl id="summary"></dl>
-<p class="fine" id="detail"></p></div>
-<div class="act"><button type="button" class="primary" id="review" disabled>Review changes</button>
-<button type="button" class="plain" id="reset" disabled>Discard edits</button></div>
-<p class="fine" id="diff-status" aria-live="polite"></p>
-</aside>
-</div>
-</div>
-<footer><strong>Publishing requires GitHub access.</strong> Settings are public. Edits stay in this tab until an authorized repository writer commits the reviewed change on GitHub. This page never asks for a password or token. Supported builds check for changes while active. The website cache can add a delay.</footer>
-</main>
-<dialog id="confirm" aria-labelledby="check-title">
-<div class="eyebrow" id="next-rev"></div><h2 id="check-title">Review changes</h2>
-<p id="publish-note"></p>
-<dl id="delta"></dl>
-<details><summary>View exact file</summary><pre id="content" tabindex="0"></pre></details>
-<ol><li>Copy the settings below.</li><li>Open the file on GitHub and replace its contents. If its current revision differs, stop and refresh this page.</li><li>Check the diff. Commit only this file. After publication, refresh here to verify.</li></ol>
-<p id="copy-state" role="status"></p>
-<button type="button" id="copy" class="primary">Copy settings</button>
-<a class="primary" id="editor" target="_blank" rel="noopener noreferrer" hidden>Open GitHub editor ↗</a>
-<button type="button" id="back" class="plain">Back to settings</button></dialog>
-</body></html>
+  <main id="access" class="entry">
+    <section id="login" aria-labelledby="sign-title">
+      <div class="brand"><img width="40" height="40" src="currents.svg" alt="">Fluid Arcade</div>
+      <h1 id="sign-title" tabindex="-1">Admin sign-in</h1>
+      <p id="intro">Enter your email to get a sign-in code.</p>
+      <form id="auth" method="post">
+        <label id="email-group" for="email">Email address
+          <input id="email" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" inputmode="email" spellcheck="false" maxlength="254" required disabled>
+        </label>
+        <label id="code-group" for="code" hidden>Sign-in code
+          <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" pattern="[0-9]{8}" maxlength="8" required disabled>
+        </label>
+        <p id="sign-error" role="alert" hidden></p>
+        <button id="submit" class="primary" disabled>Send code</button>
+        <div id="options" hidden>
+          <button type="button" class="plain" id="change">Change email</button>
+          <button type="button" class="plain" id="resend" disabled>Resend code</button>
+        </div>
+      </form>
+      <p id="access-note" class="fine">Only approved admins can access Controls.</p>
+      <noscript>Enable JavaScript to sign in.</noscript>
+    </section>
+  </main>
+
+  <div id="private" hidden></div>
+  <!-- Inert until the server verifies a signed-in session. All data and
+       authority come from the private service on each read and write. -->
+  <template id="console">
+    <header><div class="wrap top">
+      <div class="brand"><img width="37" height="37" src="currents.svg" alt="">Fluid Arcade</div>
+      <div class="identity"><span id="identity"></span><button class="plain" id="logout">Sign out</button></div>
+    </div></header>
+    <main class="wrap workspace">
+      <div class="head"><h1 tabindex="-1" id="title">Controls</h1><div id="status" role="status"></div></div>
+      <div class="menu">
+        <nav aria-label="Settings">
+          <button id="tab-ads" aria-pressed="true" aria-controls="ads">Ads</button>
+          <button id="tab-update" aria-pressed="false" aria-controls="update">Updates</button>
+          <button id="tab-history" aria-pressed="false" aria-controls="history">History</button>
+        </nav>
+        <button class="plain" id="refresh" aria-label="Refresh live settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span>Refresh</span>
+        </button>
+      </div>
+      <p role="alert" id="problem" hidden></p>
+      <div id="edit" class="layout">
+        <fieldset id="settings"><legend class="sr">Player settings</legend>
+          <section id="ads" aria-labelledby="ad-heading">
+            <h2 id="ad-heading">Ad placements</h2>
+            <label class="row" for="adsEnabled"><span>Allow ads<small>Turn off all three placements together.</small></span>
+              <input type="checkbox" role="switch" id="adsEnabled"></label>
+            <fieldset id="slots"><legend class="sr">Individual placements</legend>
+              <label class="row" for="refillAds"><span>Play refills<small>Turn off for unlimited starts in the five free games.</small></span>
+                <input type="checkbox" role="switch" id="refillAds"></label>
+              <fieldset id="terms" class="terms"><legend class="sr">Refill size</legend>
+                <label for="videosPerRefill">Videos per refill<select id="videosPerRefill"></select></label>
+                <label for="playsPerRefill">Plays earned<select id="playsPerRefill"></select></label>
+              </fieldset>
+              <label class="row" for="reviveAds"><span>Revive ads<small>Turn off to reserve revives for Plus members.</small></span>
+                <input type="checkbox" role="switch" id="reviveAds"></label>
+              <label class="row" for="pauseBanners"><span>Pause banners<small>Show banners only when a player pauses a run.</small></span>
+                <input type="checkbox" role="switch" id="pauseBanners"></label>
+            </fieldset>
+          </section>
+          <section id="update" aria-labelledby="update-heading" hidden>
+            <h2 id="update-heading">Required update</h2>
+            <label class="row" for="enabled"><span>Require a minimum version<small>Players below this version will be asked to update.</small></span>
+              <input type="checkbox" role="switch" id="enabled"></label>
+            <div id="minimum" hidden>
+              <label for="minimumVersion">Minimum version</label>
+              <input type="text" id="minimumVersion" pattern="[1-9][0-9]{0,2}([.](0|[1-9][0-9]{0,2})){2}" placeholder="3.5.0" maxlength="11" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="version-help">
+              <p id="version-help" class="fine">Use the App Store version, for example 3.5.0.</p>
+            </div>
+            <p class="fine">The rule stays on until you change it or switch it off. Players on the minimum version or later can keep playing.</p>
+            <a class="store" href="https://apps.apple.com/app/id6850053072" target="_blank" rel="noreferrer noopener">Check the App Store listing ↗</a>
+          </section>
+        </fieldset>
+        <aside id="preview">
+          <div class="tag">Player preview</div>
+          <h2 id="outcome"></h2><p id="summary"></p>
+          <dl id="impact"></dl>
+          <p class="fine" id="explain"></p>
+          <button id="save" class="primary" disabled>Save changes</button>
+          <button id="discard" class="plain" disabled>Discard edits</button>
+        </aside>
+      </div>
+      <section id="history" aria-labelledby="history-title" hidden>
+        <h2 id="history-title">Recent changes</h2>
+        <div id="events"></div>
+      </section>
+      <footer>Applies to Fluid Arcade 3.4.1 (40) and later. Connected apps check for changes about once a minute.</footer>
+    </main>
+    <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-note">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-note"></p>
+      <div class="actions"><button id="cancel" class="plain" autofocus>Cancel</button><button id="confirm-action" class="primary"></button></div>
+    </dialog>
+  </template>
+</body>
+</html>
